@@ -204,3 +204,33 @@ export function minifyJson(text: string) {
     return text;
   }
 }
+
+export interface JsonSummary {
+  typeLabel: string;
+  nodes: number;
+  depth: number;
+}
+
+export function summarizeJson(value: unknown): JsonSummary {
+  let nodes = 0;
+  let depth = 0;
+
+  const walk = (v: unknown, d: number) => {
+    nodes++;
+    depth = Math.max(depth, d);
+    if (Array.isArray(v)) {
+      for (const item of v) walk(item, d + 1);
+    } else if (v !== null && typeof v === "object") {
+      for (const item of Object.values(v)) walk(item, d + 1);
+    }
+  };
+
+  walk(value, 1);
+
+  let typeLabel: string;
+  if (value === null) typeLabel = "null";
+  else if (Array.isArray(value)) typeLabel = "array";
+  else typeLabel = typeof value;
+
+  return { typeLabel, nodes, depth };
+}

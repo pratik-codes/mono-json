@@ -92,7 +92,7 @@ export default function MonoJsonApp() {
           <button
             data-testid="theme-toggle"
             onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-            className="rounded-full border border-[var(--line)] bg-[var(--surface-1)] p-2.5 hover:bg-[var(--surface-2)] transition-colors"
+            className="theme-toggle rounded-full border border-[var(--line)] bg-[var(--surface-1)] p-2.5 hover:bg-[var(--surface-2)]"
             aria-label="Toggle theme"
           >
             {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
@@ -119,7 +119,7 @@ export default function MonoJsonApp() {
           </div>
         </nav>
 
-        <main>
+        <main key={tab} className="view-enter">
           {tab === "diff" && <DiffView />}
           {tab === "validate" && <ValidateView />}
           {tab === "host" && <HostView />}
