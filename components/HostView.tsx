@@ -42,6 +42,7 @@ export default function HostView() {
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
   const [activeBlobId, setActiveBlobId] = useState<string | null>(null);
+  const [activeKey, setActiveKey] = useState<string | null>(null);
   const [history, setHistory] = useState<HostHistoryEntry[]>([]);
 
   const refreshHistory = useCallback(() => {
@@ -53,14 +54,20 @@ export default function HostView() {
   }, [refreshHistory]);
 
   const validity = useMemo(() => validateJson(text), [text]);
-  const isUpdate = Boolean(activeBlobId);
+  const isUpdate = Boolean(activeBlobId && activeKey);
   const previewUrl = activeBlobId ? previewHostUrl(activeBlobId) : "";
   const onLocalhost = isLocalOrigin();
 
-  const persistResult = (id: string, fetchUrl: string, content: string) => {
-    upsertHostHistory({ id, url: fetchUrl, content });
+  const persistResult = (
+    id: string,
+    fetchUrl: string,
+    content: string,
+    key?: string,
+  ) => {
+    upsertHostHistory({ id, url: fetchUrl, content, key });
     refreshHistory();
     setActiveBlobId(id);
+    if (key) setActiveKey(key);
     setUrl(fetchUrl);
   };
 
@@ -69,6 +76,12 @@ export default function HostView() {
     if (!isUpdate) setUrl("");
     if (!validity.valid) {
       setError("Fix JSON syntax before hosting.");
+      return;
+    }
+    if (activeBlobId && !activeKey) {
+      setError(
+        "This history entry has no edit key (legacy host). Click New, then Host JSON.",
+      );
       return;
     }
     setLoading(true);
@@ -80,7 +93,9 @@ export default function HostView() {
       const res = await fetch(endpoint, {
         method: isUpdate ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        body: isUpdate
+          ? JSON.stringify({ data: payload, key: activeKey })
+          : JSON.stringify(payload),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -89,12 +104,21 @@ export default function HostView() {
         );
       }
       if (!data.url || !data.id) throw new Error("Upstream did not return a URL.");
-      persistResult(data.id, data.url, prettyJson(text));
+      persistResult(
+        data.id,
+        data.url,
+        prettyJson(text),
+        typeof data.key === "string" ? data.key : activeKey ?? undefined,
+      );
     } catch (e) {
       const detail = e instanceof Error ? e.message : "Upload failed.";
       setError(detail);
-      if (isUpdate && detail.includes("no longer exists")) {
+      if (
+        isUpdate &&
+        (detail.includes("no longer exists") || detail.includes("invalid"))
+      ) {
         setActiveBlobId(null);
+        setActiveKey(null);
       }
     } finally {
       setLoading(false);
@@ -111,12 +135,18 @@ export default function HostView() {
   const loadEntry = (entry: HostHistoryEntry) => {
     setText(entry.content);
     setActiveBlobId(entry.id);
+    setActiveKey(entry.key ?? null);
     setUrl(entry.url);
-    setError("");
+    setError(
+      entry.key
+        ? ""
+        : "This entry was hosted before edit keys were stored. Re-host with New to enable updates.",
+    );
   };
 
   const startNew = () => {
     setActiveBlobId(null);
+    setActiveKey(null);
     setUrl("");
     setError("");
     setText(STARTER);
@@ -127,6 +157,7 @@ export default function HostView() {
     refreshHistory();
     if (activeBlobId === id) {
       setActiveBlobId(null);
+      setActiveKey(null);
       setUrl("");
     }
   };
@@ -188,16 +219,17 @@ export default function HostView() {
             <ShieldCheck size={16} /> Anonymous hosting
           </h3>
           <p className="mt-2 text-xs text-[var(--muted)] leading-relaxed">
-            JSON is stored via the{" "}
+            JSON is stored via{" "}
             <a
-              href="https://jsonblob.com/api"
+              href="https://jsonstorage.com"
               target="_blank"
               rel="noreferrer"
               className="underline underline-offset-2"
             >
-              jsonblob.com API
+              jsonstorage.com
             </a>
-            . The share URL works in browser tabs, curl, and fetch from anywhere.
+            . The share URL returns raw JSON in browser tabs, curl, and fetch
+            from anywhere. Free bins expire 30 days after the last write.
           </p>
           <button
             data-testid="host-upload-btn"
