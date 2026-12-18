@@ -564,6 +564,12 @@ code,
   }
 }
 
+.diff-hunk-active {
+  box-shadow: inset 3px 0 0 var(--accent);
+  outline: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  outline-offset: -1px;
+}
+
 ::selection {
   background: var(--fg);
   color: var(--bg);

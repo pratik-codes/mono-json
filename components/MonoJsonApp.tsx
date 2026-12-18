@@ -50,7 +50,7 @@ const TABS: { id: Tab; label: string; icon: typeof GitCompare }[] = [
 function tabFromParams(params: URLSearchParams): Tab {
   const tab = params.get("tab");
   if (tab === "validate" || tab === "host") return tab;
-  if (params.get("d")) return "diff";
+  if (params.get("d") || params.get("s")) return "diff";
   return "diff";
 }
 
@@ -69,7 +69,10 @@ export default function MonoJsonApp() {
       setTabState(next);
       const params = new URLSearchParams(window.location.search);
       params.set("tab", next);
-      if (next !== "diff") params.delete("d");
+      if (next !== "diff") {
+        params.delete("d");
+        params.delete("s");
+      }
       const qs = params.toString();
       router.replace(qs ? `/?${qs}` : "/", { scroll: false });
     },
